@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黃大仙靈籤 | Aqua Bark 海櫞</title>
+  <meta name="description" content="黃大仙靈籤互動求籤小程式，靜心求籤，指點迷津。" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0b192c;
+      --bg-mid: #13294b;
+      --gold: #d4af37;
+      --gold-light: #f3dfb0;
+      --text-main: #f5f1e6;
+      --text-muted: #b8c4d9;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Noto Serif TC', serif;
+      background: radial-gradient(circle at top, #17335e 0%, var(--bg-deep) 70%);
+      color: var(--text-main);
+    }
+
+    .font-heading {
+      font-family: 'Noto Serif TC', serif;
+    }
+
+    .fortune-title {
+      color: var(--gold-light);
+      text-shadow: 0 2px 14px rgba(212, 175, 55, 0.25);
+    }
+
+    .fortune-accent {
+      color: var(--gold);
+    }
+
+    .fortune-note {
+      color: var(--text-muted);
+    }
+
+    .fortune-hairline {
+      background-color: rgba(212, 175, 55, 0.35);
+    }
+
+    .fortune-link {
+      color: var(--gold-light);
+    }
+
+    .fortune-btn {
+      background: linear-gradient(135deg, #e2c158 0%, #b88b24 100%);
+      color: #0b192c;
+      font-weight: 700;
+    }
+
+    .fortune-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .fortune-btn:active {
+      transform: translateY(1px);
+    }
+
+    @keyframes shakeCylinder {
+      0%, 100% { transform: rotate(0deg) translateX(0); }
+      20% { transform: rotate(-6deg) translateX(-5px); }
+      40% { transform: rotate(6deg) translateX(5px); }
+      60% { transform: rotate(-5deg) translateX(-4px); }
+      80% { transform: rotate(5deg) translateX(4px); }
+    }
+
+    .shaking {
+      animation: shakeCylinder 0.55s ease-in-out infinite;
+    }
+
+    .glass-card {
+      background: rgba(16, 35, 64, 0.72);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      backdrop-filter: blur(10px);
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="min-h-screen flex flex-col justify-between"></div>
+
+  <script>
+    // ==========================================
+    // 1. NFC 感應驗證設定（可按需要修改）
+    // ==========================================
+    // 設為 true 時，必須帶 NFC 參數（例如 ?nfc=1 或 ?card=wts-001）先會顯示求籤頁
+    // 如果你想先畀大家直接開網睇，可以暫時改做 false
+    const REQUIRE_NFC_TOKEN = true;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const hasNfcParam = Boolean(urlParams.get("nfc") || urlParams.get("card") || urlParams.get("uid"));
+
+    if (hasNfcParam) {
+      sessionStorage.setItem("aquabark_nfc_verified", "1");
+    }
+
+    const isVerified = !REQUIRE_NFC_TOKEN || hasNfcParam || sessionStorage.getItem("aquabark_nfc_verified") === "1";
+
+    // ==========================================
+    // 2. 多語言內容資料（繁／簡／EN）
+    // ==========================================
+    const I18N = {
+      "zh-Hant": {
+        brand: "Aquabark",
+        title: "黃大仙靈籤",
+        subtitle: "誠心求籤",
+        note: "靜心默念心中所求之事，再按下「搖籤」，心誠則靈。",
+        shakeBtn: "搖籤",
+        shakingBtn: "誠心搖籤中...",
+        reshakeBtn: "重新求籤",
+        storyEyebrow: "黃大仙祠",
+        storyTitle: "有求必應",
+        storyParas: [
+          "嗇色園黃大仙祠位於九龍竹園，1921 年建成，供奉道教神仙赤松仙子黃初平，也就是大家口中的「黃大仙」。相傳他隱居金華赤松山修煉，能指石成羊、為人治病，後世稱他「有求必應」，一百年來香火鼎盛。",
+          "祠內依五行布局，主殿、飛鸞臺、經堂與從心苑層層相連，琉璃瓦頂與園林水景並置。每逢農曆年三十晚，市民擠滿廟前等候上「頭炷香」，是香港最熱鬧的年節景象之一。",
+          "至於求籤，廟內沿用一套一百支的靈籤，籤文以詩句寫成，配上籤等與解說。求籤時先靜心默念所求，再搖動籤筒，跌出的一支便是答案——信不信由你，但那份靜下來把事情想清楚的過程，本身就是一種安慰。"
+        ],
+        tags: ["有求必應", "五行布局", "一百靈籤", "頭炷香"],
+        backHome: "返回首頁",
+        lockedTitle: "請使用正版實體卡感應解鎖",
+        lockedDesc: "此頁面為 Aqua Bark《九龍文化》黃大仙靈籤專屬互動內容。請將手機貼近實體卡背面 NFC 感應區「嗶」一聲解鎖。",
+        demoUnlockBtn: "測試模式：模擬 NFC 感應解鎖",
+        slips: [
+          { no: "第 01 籤・上上", title: "開天闢地・萬象更新", poem: "天開地闢照前程，瑞氣祥雲滿太清；\n今日貴人相助力，風調雨順百事亨。", tip: "宜主動踏出第一步，把握眼前新機遇，切忌猶豫不決。" },
+          { no: "第 18 籤・中吉", title: "守得雲開・靜待花開", poem: "春風得意柳絲長，莫問前途路渺茫；\n只要誠心行正道，自然苦盡見甘香。", tip: "目前節奏宜穩不宜急，保持耐性與專注，好事將近。" },
+          { no: "第 36 籤・上吉", title: "明珠出海・貴人扶持", poem: "滄海明珠漸放光，雲開月朗夜生涼；\n知音相遇多提攜，事業姻緣兩吉祥。", tip: "多與可信賴嘅朋友或夥伴交流，合作運特別暢旺。" },
+          { no: "第 52 籤・中平", title: "心平氣和・自得清涼", poem: "山高水遠任悠悠，莫把閒愁掛心頭；\n放慢腳步看風景，自有清風解千憂。", tip: "近期容易思慮較多，先照顧好作息同心情，再作決定。" }
+        ]
+      },
+      "zh-Hans": {
+        brand: "Aquabark",
+        title: "黄大仙灵签",
+        subtitle: "诚心求签",
+        note: "静心默念心中所求之事，再按下「摇签」，心诚则灵。",
+        shakeBtn: "摇签",
+        shakingBtn: "诚心摇签中...",
+        reshakeBtn: "重新求签",
+        storyEyebrow: "黄大仙祠",
+        storyTitle: "有求必应",
+        storyParas: [
+          "啬色园黄大仙祠位于九龙竹园，1921 年建成，供奉道教神仙赤松仙子黄初平，也就是大家口中的「黄大仙」。相传他隐居金华赤松山修炼，能指石成羊、为人治病，后世称他「有求必应」，一百年来香火鼎盛。",
+          "祠内依五行布局，主殿、飞鸾台、经堂与从心苑层层相连，琉璃瓦顶与园林水景并置。每逢农历年三十晚，市民挤满庙前等候上「头炷香」，是香港最热闹的年节景象之一。",
+          "至于求签，庙内沿用一套一百支的灵签，签文以诗句写成，配上签等与解说。求签时先静心默念所求，再摇动签筒，跌出的一支便是答案——信不信由你，但那份静下来把事情想清楚的过程，本身就是一种安慰。"
+        ],
+        tags: ["有求必应", "五行布局", "一百灵签", "头炷香"],
+        backHome: "返回首页",
+        lockedTitle: "请使用正版实体卡感应解锁",
+        lockedDesc: "此页面为 Aqua Bark《九龙文化》黄大仙灵签专属互动内容。请将手机贴近实体卡背面 NFC 感应区「哔」一声解锁。",
+        demoUnlockBtn: "测试模式：模拟 NFC 感应解锁",
+        slips: [
+          { no: "第 01 签・上上", title: "开天辟地・万象更新", poem: "天开地辟照前程，瑞气祥云满太清；\n今日贵人相助力，风调雨顺百事亨。", tip: "宜主动踏出第一步，把握眼前新机遇，切忌犹豫不决。" },
+          { no: "第 18 签・中吉", title: "守得云开・静待花开", poem: "春风得意柳丝长，莫问前途路渺茫；\n只要诚心行正道，自然苦尽见甘香。", tip: "目前节奏宜稳不宜急，保持耐心与专注，好事将近。" },
+          { no: "第 36 签・上吉", title: "明珠出海・贵人扶持", poem: "沧海明珠渐放光，云开月朗夜生凉；\n知音相遇多提携，事业姻缘两吉祥。", tip: "多与可信赖的朋友或伙伴交流，合作运特别畅旺。" },
+          { no: "第 52 签・中平", title: "心平气和・自得清凉", poem: "山高水远任悠悠，莫把闲愁挂心头；\n放慢脚步看风景，自有清风解千忧。", tip: "近期容易思虑较多，先照顾好作息与心情，再作决定。" }
+        ]
+      },
+      "en": {
+        brand: "Aquabark",
+        title: "Wong Tai Sin Fortune",
+        subtitle: "DRAW WITH SINCERITY",
+        note: "Quiet your mind, focus on your question, and tap Shake to draw your fortune stick.",
+        shakeBtn: "SHAKE",
+        shakingBtn: "SHAKING...",
+        reshakeBtn: "DRAW AGAIN",
+        storyEyebrow: "SIK SIK YUEN",
+        storyTitle: "EVERY WISH ANSWERED",
+        storyParas: [
+          "Located in Chuk Yuen, Kowloon and founded in 1921, Wong Tai Sin Temple honours Wong Cho-ping, revered as Wong Tai Sin. Known in legend for turning stones into sheep and healing the sick, the temple has remained a vibrant spiritual landmark for over a century.",
+          "Designed around the Five Elements with grand halls, pavilions, glazed tiles, and classical gardens, it comes alive every Lunar New Year's Eve as crowds gather to offer the first incense of the year.",
+          "Its traditional set of 100 fortune sticks pairs poetic verses with guidance. Taking a quiet moment to reflect and draw a stick often brings clarity and calm in itself."
+        ],
+        tags: ["WISHES ANSWERED", "FIVE ELEMENTS", "100 FORTUNE STICKS", "FIRST INCENSE"],
+        backHome: "BACK TO HOME",
+        lockedTitle: "TAP AUTHENTIC CARD TO UNLOCK",
+        lockedDesc: "This interactive experience belongs to the Aqua Bark Kowloon Culture Wong Tai Sin card. Tap your phone against the NFC area on the back of your physical card to enter.",
+        demoUnlockBtn: "PREVIEW MODE: SIMULATE NFC TAP",
+        slips: [
+          { no: "LOT 01 · TOP BLESSING", title: "DAWN OF NEW BEGINNINGS", poem: "Clear skies open the path ahead,\nAuspicious clouds gather in grace;\nSupport arrives when needed most,\nHarmony follows every step.", tip: "Take the first bold step with clarity and confidence." },
+          { no: "LOT 18 · GOOD OMEN", title: "CLOUDS PARTING", poem: "Gentle spring breeze stirs the willow,\nDo not fear the winding road;\nWalk upright with a steady heart,\nSweetness follows patient effort.", tip: "Keep a steady pace rather than rushing decisions." },
+          { no: "LOT 36 · GREAT FORTUNE", title: "PEARL RISING", poem: "A bright pearl shines across the sea,\nCool moonlight clears the night;\nKind allies lend a helping hand,\nGood fortune flows in work and life.", tip: "Connect with trusted partners and share ideas openly." },
+          { no: "LOT 52 · BALANCED", title: "CALM MIND, CLEAR VIEW", poem: "Mountains rise and rivers flow,\nLet passing worries drift away;\nSlow down and take in the view,\nCalmness brings its own answer.", tip: "Rest well and clear your mind before making major choices." }
+        ]
+      }
+    };
+
+    let currentLang = "zh-Hant";
+    let isShaking = false;
+    let currentSlip = null;
+
+    function render() {
+      const t = I18N[currentLang];
+      const app = document.getElementById("app");
+
+      const headerHtml = `
+        <header class="bg-transparent">
+          <div class="relative mx-auto flex max-w-6xl flex-col items-center px-4 py-6">
+            <a href="https://aqua-bark.com/" class="flex flex-col items-center">
+              <div class="flex flex-col items-center">
+                <span class="inline-block relative h-16 w-16 md:h-20 md:w-20 rounded-full overflow-hidden border border-[#d4af37]/40 shadow-md">
+                  <img
+                    src="https://media.base44.com/images/public/6acf2497af54027b50da07d5/d0a29b3f9_CE4818AC-0AFE-4E00-9E8C-165EEE914FC4.jpeg"
+                    alt="海櫞 Aqua Bark"
+                    class="w-full h-full object-cover"
+                  />
+                </span>
+              </div>
+              <div class="mt-3 flex items-center gap-3">
+                <span class="h-px w-6 bg-current opacity-50"></span>
+                <span class="text-xl tracking-[0.25em] font-normal text-current">${t.brand}</span>
+                <span class="h-px w-6 bg-current opacity-50"></span>
+              </div>
+            </a>
+          </div>
+        </header>
+      `;
+
+      const langSwitcherHtml = `
+        <div class="absolute right-4 top-6">
+          <span role="group" aria-label="語言 / Language" class="inline-flex items-center gap-1 rounded-full border border-current px-3 py-1 text-xs tracking-wider fortune-link transition-opacity">
+            <button type="button" onclick="setLang('zh-Hant')" class="px-0.5 leading-none transition-opacity ${currentLang === 'zh-Hant' ? 'font-semibold opacity-100' : 'opacity-50 hover:opacity-90'}">繁</button>
+            <button type="button" onclick="setLang('zh-Hans')" class="px-0.5 leading-none transition-opacity ${currentLang === 'zh-Hans' ? 'font-semibold opacity-100' : 'opacity-50 hover:opacity-90'}">简</button>
+            <button type="button" onclick="setLang('en')" class="px-0.5 leading-none transition-opacity ${currentLang === 'en' ? 'font-semibold opacity-100' : 'opacity-50 hover:opacity-90'}">EN</button>
+          </span>
+        </div>
+      `;
+
+      if (!isVerified) {
+        app.innerHTML = `
+          <div>
+            ${headerHtml}
+            <main class="relative px-4 py-10 md:py-16">
+              ${langSwitcherHtml}
+              <div class="mx-auto max-w-lg glass-card rounded-3xl p-8 text-center shadow-2xl">
+                <div class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#d4af37]/50 text-[#f3dfb0] text-xl">
+                  NFC
+                </div>
+                <h1 class="font-heading text-2xl tracking-[0.15em] fortune-title md:text-3xl">${t.lockedTitle}</h1>
+                <p class="mt-4 text-sm leading-relaxed fortune-note">${t.lockedDesc}</p>
+                <button
+                  type="button"
+                  onclick="unlockPreview()"
+                  class="fortune-btn mt-7 rounded-full px-7 py-3 text-xs tracking-[0.2em] transition-all"
+                >
+                  ${t.demoUnlockBtn}
+                </button>
+              </div>
+            </main>
+          </div>
+        `;
+        return;
+      }
+
+      const slipHtml = currentSlip ? `
+        <div class="glass-card rounded-2xl p-6 text-center shadow-xl">
+          <p class="text-xs tracking-[0.25em] fortune-accent">${currentSlip.no}</p>
+          <h3 class="mt-2 font-heading text-xl tracking-[0.12em] fortune-title">${currentSlip.title}</h3>
+          <p class="mt-4 whitespace-pre-line text-sm leading-loose text-[#f5f1e6]">${currentSlip.poem}</p>
+          <div class="mx-auto my-4 h-px w-12 fortune-hairline"></div>
+          <p class="text-xs leading-relaxed fortune-note">${currentSlip.tip}</p>
+        </div>
+      ` : "";
+
+      app.innerHTML = `
+        <div>
+          ${headerHtml}
+          <main class="relative px-4 py-10 md:py-14">
+            ${langSwitcherHtml}
+            <div class="mx-auto flex max-w-2xl flex-col items-center">
+              <h1 class="font-heading text-4xl tracking-[0.18em] fortune-title md:text-5xl">${t.title}</h1>
+              <div class="mt-4 flex items-center gap-3">
+                <span class="h-px w-10 fortune-hairline"></span>
+                <span class="font-heading text-sm tracking-[0.35em] fortune-accent">${t.subtitle}</span>
+                <span class="h-px w-10 fortune-hairline"></span>
+              </div>
+              <p class="mt-5 text-center text-sm leading-relaxed fortune-note">${t.note}</p>
+
+              <div class="my-8 md:my-10">
+                <div class="${isShaking ? 'shaking' : ''}">
+                  <svg viewBox="0 0 224 300" class="h-60 w-auto md:h-80" role="img" aria-label="籤筒與竹籤插圖">
+                    <g stroke="#7D2523" stroke-width="3" stroke-linejoin="round">
+                      <rect x="45" y="86" width="14" height="120" rx="6" fill="#FDF3D5"></rect>
+                      <circle cx="52" cy="90" r="11" fill="#A53534"></circle>
+                    </g>
+                    <g stroke="#7D2523" stroke-width="3" stroke-linejoin="round">
+                      <rect x="69" y="62" width="14" height="120" rx="6" fill="#FDF3D5"></rect>
+                      <circle cx="76" cy="66" r="11" fill="#A53534"></circle>
+                    </g>
+                    <g stroke="#7D2523" stroke-width="3" stroke-linejoin="round">
+                      <rect x="93" y="46" width="14" height="120" rx="6" fill="#FDF3D5"></rect>
+                      <circle cx="100" cy="50" r="11" fill="#A53534"></circle>
+                    </g>
+                    <g stroke="#7D2523" stroke-width="3" stroke-linejoin="round">
+                      <rect x="117" y="56" width="14" height="120" rx="6" fill="#FDF3D5"></rect>
+                      <circle cx="124" cy="60" r="11" fill="#A53534"></circle>
+                    </g>
+                    <g stroke="#7D2523" stroke-width="3" stroke-linejoin="round">
+                      <rect x="141" y="74" width="14" height="120" rx="6" fill="#FDF3D5"></rect>
+                      <circle cx="148" cy="78" r="11" fill="#A53534"></circle>
+                    </g>
+                    <g stroke="#7D2523" stroke-width="3" stroke-linejoin="round">
+                      <rect x="165" y="98" width="14" height="120" rx="6" fill="#FDF3D5"></rect>
+                      <circle cx="172" cy="102" r="11" fill="#A53534"></circle>
+                    </g>
+                    <path d="M32 138 L46 258 Q112 276 178 258 L192 138 Q112 158 32 138 Z" fill="#A53534" stroke="#7D2523" stroke-width="4" stroke-linejoin="round"></path>
+                    <path d="M46 144 L58 252 Q66 256 74 258 L62 143 Z" fill="#C45452" opacity="0.75"></path>
+                    <ellipse cx="112" cy="138" rx="80" ry="17" fill="#C45452" stroke="#7D2523" stroke-width="4"></ellipse>
+                    <ellipse cx="112" cy="138" rx="64" ry="11" fill="#5E1A1A" stroke="#7D2523" stroke-width="3"></ellipse>
+                    <ellipse cx="112" cy="260" rx="66" ry="14" fill="#C45452" stroke="#7D2523" stroke-width="4"></ellipse>
+                    <polygon points="112,176 152,212 112,248 72,212" fill="#FDF3D5" stroke="#7D2523" stroke-width="4" stroke-linejoin="round"></polygon>
+                    <text x="112" y="222" text-anchor="middle" font-size="30" fill="#7D2523" font-family="serif" font-weight="600">籤</text>
+                  </svg>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onclick="shakeFortune()"
+                ${isShaking ? "disabled" : ""}
+                class="fortune-btn rounded-full px-10 py-3.5 font-heading text-lg tracking-[0.25em] shadow-sm transition-all duration-200 disabled:opacity-60"
+              >
+                ${isShaking ? t.shakingBtn : (currentSlip ? t.reshakeBtn : t.shakeBtn)}
+              </button>
+
+              <div class="mt-10 w-full">
+                ${slipHtml}
+              </div>
+
+              <section class="mt-16 w-full">
+                <div class="mx-auto h-px w-16 fortune-hairline"></div>
+                <div class="mt-10 flex flex-col items-center">
+                  <span class="font-heading text-[11px] tracking-[0.35em] fortune-accent">${t.storyEyebrow}</span>
+                  <h2 class="mt-3 font-heading text-2xl tracking-[0.15em] fortune-title md:text-3xl">${t.storyTitle}</h2>
+                </div>
+                <div class="mt-6 space-y-4 text-sm leading-loose fortune-note md:text-[15px]">
+                  ${t.storyParas.map(p => `<p>${p}</p>`).join("")}
+                </div>
+                <ul class="mt-7 flex flex-wrap justify-center gap-2">
+                  ${t.tags.map(tag => `<li class="rounded-full border border-current px-3 py-1 text-[11px] tracking-[0.2em] fortune-accent">${tag}</li>`).join("")}
+                </ul>
+              </section>
+
+              <a href="https://aqua-bark.com/" class="fortune-link mt-12 text-xs tracking-[0.3em] transition-colors hover:opacity-80">
+                ${t.backHome}
+              </a>
+            </div>
+          </main>
+        </div>
+      `;
+    }
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      render();
+    }
+
+    function unlockPreview() {
+      sessionStorage.setItem("aquabark_nfc_verified", "1");
+      render();
+    }
+
+    function shakeFortune() {
+      if (isShaking) return;
+      isShaking = true;
+      currentSlip = null;
+      render();
+
+      setTimeout(() => {
+        const pool = I18N[currentLang].slips;
+        const idx = Math.floor(Math.random() * pool.length);
+        currentSlip = pool[idx];
+        isShaking = false;
+        render();
+      }, 900);
+    }
+
+    render();
+  </script>
+</body>
+</html>
